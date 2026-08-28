@@ -1,0 +1,137 @@
+@baseUrl = http://localhost:3001/api
+
+
+### =============================
+### PREPARAÇÃO
+### =============================
+
+### 0. Garantir que o equipamento 1 está disponível antes de começar
+PATCH {{baseUrl}}/equipamentos/1/status
+Content-Type: application/json
+
+{
+  "status": "disponivel"
+}
+
+
+### =============================
+### CONSULTAS BÁSICAS
+### =============================
+
+### 1. Listar alunos
+GET {{baseUrl}}/alunos
+
+### 2. Listar todos os equipamentos
+GET {{baseUrl}}/equipamentos
+
+### 3. Listar só equipamentos disponíveis
+GET {{baseUrl}}/equipamentos/disponiveis
+
+
+### =============================
+### FLUXO DE EMPRÉSTIMO - CAMINHO DE SUCESSO
+### =============================
+
+### 4. Criar um empréstimo válido - deve dar 201 Created
+POST {{baseUrl}}/emprestimos
+Content-Type: application/json
+
+{
+  "aluno_id": 1,
+  "equipamento_id": 1,
+  "data_limite_devolucao": "2026-09-15T18:00:00"
+}
+
+### 5. Conferir que o equipamento sumiu da lista de disponíveis
+GET {{baseUrl}}/equipamentos/disponiveis
+
+### 6. Ver empréstimos ativos - deve aparecer o que criamos acima
+GET {{baseUrl}}/emprestimos/ativos
+
+
+### =============================
+### REGRAS DE BLOQUEIO (todas devem falhar)
+### =============================
+
+### 7. Tentar emprestar o MESMO equipamento de novo - deve dar 409
+POST {{baseUrl}}/emprestimos
+Content-Type: application/json
+
+{
+  "aluno_id": 2,
+  "equipamento_id": 1,
+  "data_limite_devolucao": "2026-09-15T18:00:00"
+}
+
+### 8. Tentar emprestar outro item pro MESMO aluno que já tem um ativo - deve dar 409
+POST {{baseUrl}}/emprestimos
+Content-Type: application/json
+
+{
+  "aluno_id": 1,
+  "equipamento_id": 2,
+  "data_limite_devolucao": "2026-09-15T18:00:00"
+}
+
+### 9. Tentar criar empréstimo com data no passado - deve dar 400
+POST {{baseUrl}}/emprestimos
+Content-Type: application/json
+
+{
+  "aluno_id": 2,
+  "equipamento_id": 2,
+  "data_limite_devolucao": "2020-01-01T18:00:00"
+}
+
+
+### =============================
+### DASHBOARD
+### =============================
+
+### 10. Ver empréstimos em atraso (deve estar vazio, nada atrasado ainda)
+GET {{baseUrl}}/emprestimos/atrasados
+
+### 11. Ver resumo geral
+GET {{baseUrl}}/dashboard/resumo
+
+
+### =============================
+### FLUXO DE DEVOLUÇÃO
+### =============================
+
+### 12. Devolver o empréstimo criado no passo 4
+### IMPORTANTE: troque o "1" pelo "id" real que veio na resposta do passo 4
+PUT {{baseUrl}}/emprestimos/1/devolucao
+
+### 13. Conferir que o equipamento voltou a ficar disponível
+GET {{baseUrl}}/equipamentos/disponiveis
+
+### 14. Tentar devolver o MESMO empréstimo de novo - deve dar 409
+PUT {{baseUrl}}/emprestimos/1/devolucao
+
+
+### =============================
+### DEVOLUÇÃO COM DEFEITO
+### =============================
+
+### 15. Criar outro empréstimo pra testar devolução com defeito
+POST {{baseUrl}}/emprestimos
+Content-Type: application/json
+
+{
+  "aluno_id": 1,
+  "equipamento_id": 1,
+  "data_limite_devolucao": "2026-09-20T18:00:00"
+}
+
+### 16. Devolver com defeito - troque o "id" pelo retornado no passo 15
+PUT {{baseUrl}}/emprestimos/1/devolucao
+Content-Type: application/json
+
+{
+  "com_defeito": true,
+  "observacao": "Tela com risco, precisa avaliação técnica"
+}
+
+### 17. Conferir que o equipamento foi para manutenção (não voltou disponível)
+GET {{baseUrl}}/equipamentos
